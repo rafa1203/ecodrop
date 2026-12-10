@@ -9,6 +9,9 @@ Alur:
        agar modul tetap bisa dipakai model klasifikasi citra yang dilatih dengan kelas tersebut.
      Keduanya dipetakan ke jenis lokasi tujuan (bank sampah, dropbox e-waste, collection point B3, TPS).
   2. Bila confidence di bawah ambang dan pengguna belum mengonfirmasi, sistem meminta konfirmasi.
+     Untuk hasil pengenalan foto, konfirmasi juga diminta bila saran pertama dan kedua mengarah ke
+     kelompok tujuan yang berbeda (lihat perlu_konfirmasi_foto), karena di situ kesalahan model paling
+     sering membuat sampah dibawa ke tempat yang keliru.
   3. Jarak dari lokasi pengguna ke semua lokasi yang sesuai dihitung dengan Haversine,
      lalu diurutkan dari yang terdekat.
 """
@@ -45,6 +48,19 @@ def normalisasi_label(label):
     if POLA_KODE.match(teks.upper()):
         return teks.upper()  # kode jenis, mis. "an05" -> "AN05"
     return teks.lower().replace("_", "-").replace(" ", "-")
+
+
+def kelompok_tujuan(jenis_lokasi):
+    """Kelompok tempat setor: bank_sampah, ewaste_b3, tps, atau tanpa_lokasi.
+
+    Dropbox e-waste dan collection point B3 digabung karena sampah elektronik boleh disetor ke keduanya.
+    """
+    jl = [j for j in (jenis_lokasi or []) if j]
+    if not jl:
+        return "tanpa_lokasi"
+    if "collection_point_b3" in jl or "dropbox_ewaste" in jl:
+        return "ewaste_b3"
+    return "bank_sampah" if jl == ["bank_sampah"] else "tps"
 
 
 def _pesan_jenis(r, jenis_lokasi):
@@ -102,6 +118,24 @@ class MesinRekomendasi:
         """58 jenis sampah EcoDrop beserta contoh dan jenis lokasi tujuannya."""
         return [{"kode": v["kode"], "nama_indonesia": v["nama_indonesia"], "contoh": v["contoh"],
                  "kelompok": v["kelompok"], "jenis_lokasi": v["jenis_lokasi"]} for v in self.jenis.values()]
+
+    def perlu_konfirmasi_foto(self, saran):
+        """Apakah saran jenis dari foto perlu dikonfirmasi pengguna sebelum dipakai.
+
+        saran: daftar {"kode", "peluang"} urut dari peluang terbesar (keluaran PengenalFoto.kenali).
+        Mengembalikan (perlu: bool, alasan: str | None). Jenis teratas hanya dipilih otomatis bila
+        peluangnya mencapai AMBANG_CONFIDENCE dan saran kedua mengarah ke kelompok tujuan yang sama.
+        """
+        if not saran:
+            return True, "tanpa_saran"
+        if saran[0]["peluang"] < AMBANG_CONFIDENCE:
+            return True, "di_bawah_ambang"
+        if len(saran) > 1:
+            t1 = kelompok_tujuan(self.jenis[saran[0]["kode"]]["jenis_lokasi"])
+            t2 = kelompok_tujuan(self.jenis[saran[1]["kode"]]["jenis_lokasi"])
+            if t1 != t2:
+                return True, "tujuan_berbeda"
+        return False, None
 
     def aturan_untuk(self, label):
         """Aturan untuk kode jenis (mis. "AN05") atau label umum (mis. "plastic"). KeyError bila tidak dikenal."""

@@ -92,7 +92,9 @@ class SaranJenis(BaseModel):
 class HasilFoto(BaseModel):
     saran: List[SaranJenis]
     ambang_confidence: float
-    yakin: bool
+    yakin: bool                       # peluang saran teratas mencapai ambang
+    perlu_konfirmasi: bool            # True: minta pengguna memilih sebelum memanggil /rekomendasi
+    alasan_konfirmasi: Optional[str]  # di_bawah_ambang atau tujuan_berbeda
 
 
 @router.get("/label")
@@ -111,7 +113,8 @@ def daftar_jenis():
 async def kenali_foto(foto: UploadFile = File(..., description="Foto sampah (JPG, PNG, atau WEBP)"),
                       top_k: int = Query(3, ge=1, le=10)):
     """Kenali jenis sampah dari foto (zero-shot CLIP). Hasilnya saran; pengguna tetap memilih jenis yang benar,
-    lalu memanggil /rekomendasi dengan kode jenis tersebut."""
+    lalu memanggil /rekomendasi dengan kode jenis tersebut. perlu_konfirmasi bernilai True bila peluang
+    teratas di bawah ambang atau saran pertama dan kedua mengarah ke tempat setor yang berbeda."""
     from PIL import Image, UnidentifiedImageError
 
     isi = await foto.read(UKURAN_FOTO_MAKS + 1)
@@ -128,8 +131,10 @@ async def kenali_foto(foto: UploadFile = File(..., description="Foto sampah (JPG
         raise HTTPException(status_code=503, detail=f"Model foto belum tersedia: {e}")
     saran = [{**s, "nama_indonesia": mesin.jenis[s["kode"]]["nama_indonesia"],
               "jenis_lokasi": mesin.jenis[s["kode"]]["jenis_lokasi"]} for s in pengenal.kenali(gambar, top_k)]
+    perlu, alasan = mesin.perlu_konfirmasi_foto(saran)
     return {"saran": saran, "ambang_confidence": AMBANG_CONFIDENCE,
-            "yakin": saran[0]["peluang"] >= AMBANG_CONFIDENCE}
+            "yakin": saran[0]["peluang"] >= AMBANG_CONFIDENCE,
+            "perlu_konfirmasi": perlu, "alasan_konfirmasi": alasan}
 
 
 @router.post("/rekomendasi", response_model=HasilRekomendasi)
