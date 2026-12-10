@@ -5,6 +5,18 @@ collection point B3, dan TPS. Pengguna memotret sampahnya atau mencari jenisnya 
 lalu jarak ke lokasi yang sesuai dihitung dengan rumus Haversine.
 
 Dibuat sebagai Capstone Project Program Studi Informatika, Universitas Mercu Buana.
+Aplikasi: https://ecodrop-rafah.streamlit.app
+
+## Cara memakai
+
+1. **Jenis sampah.** Unggah atau potret foto sampah, lalu periksa saran jenisnya. Bila aplikasi meminta
+   memilih, pilih salah satu dari tiga saran (tempat setor tiap saran ikut ditampilkan) atau ketik nama
+   bendanya di kotak pencarian.
+2. **Lokasi Anda.** Tekan *Gunakan lokasi saya* dan izinkan akses lokasi, atau ketuk titik pada peta.
+3. **Lokasi terdekat.** Lihat daftar dan peta lokasi yang sesuai, lalu tekan *Buka titik di Google Maps* dan
+   *Rute* di Google Maps untuk petunjuk arah.
+   Jumlah hasil dan radius dapat diatur. Untuk sampah tanpa lokasi setor (misalnya sisa makanan),
+   aplikasi menampilkan saran penanganannya.
 
 ## Menjalankan
 
@@ -33,3 +45,7 @@ beberapa deskripsi teks (`model/prompt_jenis.csv`), dan aplikasi menampilkan tig
 untuk dipilih pengguna. Hasil uji pada 2.497 foto (TrashNet, TrashIVL, E-Waste Vision): jenis benar ada
 di tiga saran pada 87,8% foto, dan tujuan penyetoran dari saran pertama benar pada 80,1% foto
 (`pengujian/hasil/ringkasan_uji_foto.txt`).
+
+Jenis teratas langsung dipilih hanya bila peluangnya minimal 0,6 **dan** saran kedua mengarah ke tempat
+setor yang sama; selain itu pengguna diminta memilih. Pada foto uji, aturan ini menaikkan ketepatan tujuan
+pada foto yang langsung terpilih dari 85,6% menjadi 95,3% (`pengujian/hasil/ringkasan_analisis_ambang.txt`).

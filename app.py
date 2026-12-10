@@ -1,11 +1,11 @@
 """
-Antarmuka Streamlit EcoDrop (iterasi 3).
+Antarmuka Streamlit EcoDrop (iterasi 4).
 
 Aplikasi memakai MesinRekomendasi secara langsung (tanpa lewat HTTP):
   1. Pengguna menentukan jenis sampah dari 58 jenis EcoDrop: lewat foto (pengenalan zero-shot CLIP,
      ecodrop/foto.py) atau dengan mencari sendiri. Bila peluang jenis teratas dari foto mencapai
-     ambang confidence, jenis itu langsung dipilih; bila belum, pengguna memilih dari tiga saran
-     atau mencari sendiri. Pilihan manual memakai confidence 1,0.
+     ambang confidence dan saran kedua mengarah ke tempat setor yang sama, jenis itu langsung dipilih;
+     bila tidak, pengguna memilih dari tiga saran (beserta tempat setornya) atau mencari sendiri. Pilihan manual memakai confidence 1,0.
   2. Posisi pengguna diambil dari GPS peramban (Geolocation API, butuh HTTPS atau localhost),
      klik titik di peta, atau isian lintang/bujur.
   3. MesinRekomendasi menghitung jarak Haversine ke lokasi yang sesuai dan mengembalikan k terdekat.
@@ -22,7 +22,8 @@ import streamlit as st
 from streamlit_folium import st_folium
 from streamlit_js_eval import get_geolocation
 
-from ecodrop.rekomendasi import AMBANG_CONFIDENCE, JENIS_LOKASI, NAMA_JENIS, TOP_K_MAKS, MesinRekomendasi
+from ecodrop.rekomendasi import (AMBANG_CONFIDENCE, JENIS_LOKASI, NAMA_JENIS, TOP_K_MAKS, MesinRekomendasi,
+                                 kelompok_tujuan)
 
 # Titik tengah peta awal. Juga dipakai sebagai koordinat pengganti untuk jenis tanpa lokasi
 # (organik, pakaian, dan sejenisnya): status dan pesannya tidak bergantung pada posisi pengguna.
@@ -88,6 +89,10 @@ def alamat_lengkap(lok):
     return ", ".join(b for b in bagian if b)
 
 
+TUJUAN_SINGKAT = {"bank_sampah": "bank sampah", "ewaste_b3": "e-waste/B3", "tps": "TPS",
+                  "tanpa_lokasi": "tanpa lokasi setor"}
+
+
 def nama_jenis_lokasi(daftar_jenis):
     return " / ".join(NAMA_JENIS[j] for j in daftar_jenis)
 
@@ -123,6 +128,7 @@ def siapkan_state():
     ss.setdefault("foto_id", None)           # foto terakhir yang sudah dikenali
     ss.setdefault("saran", [])               # saran dari foto: [{"kode", "peluang"}, ...]
     ss.setdefault("peluang_foto", {})        # kode -> peluang dari foto terakhir
+    ss.setdefault("alasan_konfirmasi", None)  # None (jenis teratas dipilih otomatis), di_bawah_ambang, tujuan_berbeda
 
 
 def set_posisi(lat, lon, sumber, akurasi_m=None):
@@ -174,8 +180,10 @@ def kenali_foto(berkas):
         saran = pengenal.kenali(gambar, k=3)
     ss.foto_id, ss.saran = berkas.file_id, saran
     ss.peluang_foto = {s["kode"]: s["peluang"] for s in saran}
-    # peluang teratas mencapai ambang: langsung dipilih; bila belum, pengguna memilih sendiri
-    ss.jenis = saran[0]["kode"] if saran[0]["peluang"] >= AMBANG_CONFIDENCE else None
+    # jenis teratas langsung dipilih hanya bila peluangnya mencapai ambang dan saran kedua mengarah ke
+    # tempat setor yang sama; selain itu pengguna memilih sendiri
+    perlu, ss.alasan_konfirmasi = muat_mesin().perlu_konfirmasi_foto(saran)
+    ss.jenis = None if perlu else saran[0]["kode"]
     ss.konfirmasi_untuk = None
 
 
@@ -252,16 +260,22 @@ def bagian_jenis_sampah(mesin):
     if ss.saran:
         k1, k2 = st.columns([1, 3], vertical_alignment="center")
         k1.image(berkas, width="stretch")
-        teratas = ss.saran[0]["peluang"]
-        if teratas >= AMBANG_CONFIDENCE:
+        alasan = ss.alasan_konfirmasi
+        if alasan is None:
             k2.markdown(f"Terdeteksi sebagai **{md(mesin.jenis[ss.saran[0]['kode']]['nama_indonesia'])}**. "
                         "Kalau keliru, pilih saran lain atau cari sendiri di bawah.")
+        elif alasan == "tujuan_berbeda":
+            k2.markdown("Saran teratas dan kedua **mengarah ke tempat setor yang berbeda**. "
+                        "Pilih yang paling sesuai, atau cari sendiri di bawah.")
         else:
             k2.markdown("Model **belum yakin**. Pilih yang paling sesuai, atau cari sendiri di bawah.")
         for s in ss.saran:
             nama = mesin.jenis[s["kode"]]["nama_indonesia"]
             persen = "<1" if s["peluang"] < 0.01 else angka_id(s["peluang"] * 100, 0)
-            k2.button(f"{nama} · {persen}%", key=f"saran_{s['kode']}",
+            label = f"{nama} · {persen}%"
+            if alasan is not None:  # saat pengguna harus memilih, tampilkan tempat setor tiap saran
+                label += f" · {TUJUAN_SINGKAT[kelompok_tujuan(mesin.jenis[s['kode']]['jenis_lokasi'])]}"
+            k2.button(label, key=f"saran_{s['kode']}",
                       type="primary" if ss.jenis == s["kode"] else "secondary", width="stretch",
                       on_click=pilih_saran, args=(s["kode"],))
 

@@ -37,8 +37,8 @@ Pengenalan foto
 Foto dikenali secara zero-shot dengan OpenCLIP ViT-B/32 yang dilatih pada LAION-400M. Tiap jenis
 diwakili beberapa deskripsi teks bahasa Inggris (model/prompt_jenis.csv). Skor jenis adalah kemiripan
 kosinus tertinggi antara foto dan deskripsi jenis itu; skor diubah menjadi peluang dengan softmax, lalu
-tiga jenis teratas ditampilkan. Bila peluang teratas >= 0,6, saran pertama langsung dipilih; bila belum,
-pengguna memilih sendiri. Pengguna tetap bisa mengganti jenisnya.
+tiga jenis teratas ditampilkan. Saran pertama langsung dipilih hanya bila peluangnya >= 0,6 dan saran kedua
+mengarah ke tempat setor yang sama; selain itu pengguna memilih sendiri. Pengguna tetap bisa mengganti jenisnya.
 Encoder gambar (ONNX int8, sekitar 96 MB) diunduh otomatis dari rilis GitHub model-v1 saat foto pertama
 dikenali, lalu dicek SHA-256-nya. Aplikasi tidak memerlukan PyTorch.
 
@@ -81,6 +81,7 @@ GET  /ecodrop/kesehatan        Cek layanan dan jumlah data
 GET  /ecodrop/label            Daftar 12 label umum dan jenis lokasi tujuannya
 GET  /ecodrop/jenis            Daftar 58 jenis sampah EcoDrop
 POST /ecodrop/kenali-foto      Unggah foto (multipart, field "foto"), hasil tiga saran jenis + peluang
+                               dan perlu_konfirmasi (lihat Konfirmasi jenis dari foto di bawah)
 POST /ecodrop/rekomendasi      Rekomendasi dari kode jenis atau label umum
 GET  /ecodrop/lokasi-terdekat  Cari langsung per jenis lokasi, mis.
                                ?latitude=-6.2088&longitude=106.8456&jenis_lokasi=bank_sampah&top_k=5
@@ -126,16 +127,27 @@ Nilai status
     tidak_ditemukan    tidak ada lokasi dalam radius_km yang diminta
 Masukan yang tidak valid (label tidak dikenal, koordinat di luar rentang, confidence > 1) dijawab HTTP 422.
 
+Konfirmasi jenis dari foto (iterasi 4)
+    POST /ecodrop/kenali-foto mengembalikan perlu_konfirmasi dan alasan_konfirmasi:
+    di_bawah_ambang    peluang saran teratas < 0,6
+    tujuan_berbeda     saran pertama dan kedua mengarah ke tempat setor yang berbeda
+                       (kelompok: bank sampah, e-waste/B3, TPS, tanpa lokasi)
+    Bila perlu_konfirmasi = true, minta pengguna memilih jenisnya dulu, lalu panggil /ecodrop/rekomendasi
+    dengan kode jenis pilihan dan dikonfirmasi = true. Pada bagian uji foto, aturan ini menaikkan ketepatan
+    tujuan pada foto yang langsung terpilih dari 85,6% menjadi 95,3% (pengujian/analisis_ambang.py).
+
 Alur di antarmuka pengguna
 --------------------------
 1. Pengguna memotret sampah (POST /ecodrop/kenali-foto, tiga saran) atau mencari jenisnya sendiri.
+   Bila perlu_konfirmasi = true, pengguna memilih salah satu saran (beserta tempat setornya).
 2. Antarmuka mengambil lokasi GPS pengguna dari browser, atau pengguna menentukannya di peta.
 3. Antarmuka memanggil POST /ecodrop/rekomendasi dengan label, confidence, latitude, longitude.
-4. Hasil ditampilkan sebagai daftar dan peta; tombol "Rute" membuka url_rute.
+4. Hasil ditampilkan sebagai daftar dan peta; tombol "Buka titik di Google Maps" membuka titik lokasi,
+   lalu pengguna menekan Rute di Google Maps untuk petunjuk arah.
 
 Pengujian
 ---------
-pytest -q                              32 uji otomatis (6 uji unit Haversine + 26 skenario black-box)
+pytest -q                              34 uji otomatis (6 uji unit Haversine + 28 skenario black-box)
 python pengujian/jalankan_pengujian.py  menghasilkan file di pengujian/hasil:
     hasil_blackbox.csv             tabel skenario, hasil diharapkan, hasil aktual, kesimpulan
     ringkasan_pengujian.txt        ringkasan black-box, akurasi jarak, dan kecepatan
@@ -146,8 +158,12 @@ python pengujian/uji_foto.py data_uji  akurasi pengenalan foto (cara menyiapkan 
     hasil_uji_foto.csv             saran per foto dan benar/salahnya
     ringkasan_uji_foto.txt         akurasi top-1, top-3, tujuan, per label, dan waktu per foto
 
-Hasil (19 November 2026):
-- Black-box: 26 dari 26 skenario berhasil.
+python pengujian/analisis_ambang.py     pengaruh ambang 0,30-0,90 dan aturan konfirmasi tujuan,
+                                        dihitung dari hasil_uji_foto.csv:
+    analisis_ambang.csv, ringkasan_analisis_ambang.txt
+
+Hasil (19 November 2026; black-box diulang 5 Desember 2026 setelah iterasi 4):
+- Black-box: 28 dari 28 skenario berhasil.
 - Akurasi jarak terhadap geodesik WGS84: MAE 7,43 m, MAPE 0,259%, selisih -0,12% s.d. +0,55%.
   Selisih bergantung arah: terbesar untuk arah utara-selatan karena Haversine menganggap Bumi bulat.
 - Lokasi terdekat pertama sama dengan acuan geodesik pada 99,92% kasus; bila berbeda,
@@ -155,6 +171,8 @@ Hasil (19 November 2026):
 - Waktu proses modul kurang dari 0,1 ms per permintaan; lewat endpoint API sekitar 3 ms.
 - Foto (bagian uji 2.497 foto): jenis benar ada di tiga saran pada 87,8% foto, saran pertama benar 68,6%,
   tujuan penyetoran dari saran pertama benar 80,1%. Sekitar 17 ms per foto di CPU.
+- Aturan konfirmasi tujuan: foto yang langsung terpilih 44,9% (sebelumnya 68,7%), ketepatan tujuannya
+  95,3% (sebelumnya 85,6%); sampah anorganik yang langsung diarahkan ke TPS turun dari 147 menjadi 30 foto.
 
 Memperbarui data lokasi
 -----------------------
