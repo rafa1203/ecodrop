@@ -1,7 +1,7 @@
 """
 Menjalankan seluruh pengujian EcoDrop dan menyimpan hasilnya untuk laporan.
 
-  1. Black-box  : 26 skenario endpoint API (termasuk unggah foto).
+  1. Black-box  : 28 skenario endpoint API (termasuk unggah foto dan konfirmasi tujuan).
   2. Akurasi    : jarak Haversine dibandingkan jarak geodesik elipsoid WGS84 (pyproj, metode Karney)
                   sebagai acuan, ditambah kecocokan urutan 5 lokasi terdekat.
   3. Kecepatan  : waktu proses per permintaan rekomendasi.

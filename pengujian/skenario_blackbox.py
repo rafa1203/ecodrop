@@ -1,9 +1,9 @@
 """
 Skenario pengujian black-box endpoint EcoDrop.
-Dipakai oleh tests/test_api.py (pytest) dan pengujian/uji_blackbox.py (tabel hasil untuk laporan).
+Dipakai oleh tests/test_api.py (pytest) dan pengujian/jalankan_pengujian.py (tabel hasil untuk laporan).
 
 Lokasi uji: sekitar Jl. Menteng Raya, Jakarta Pusat (-6.2088, 106.8456).
-Skenario BB-25 dan BB-26 mengunggah berkas; isinya dibuat oleh berkas_unggahan().
+Skenario BB-25 sampai BB-28 mengunggah berkas; isinya dibuat oleh berkas_unggahan().
 """
 
 import io
@@ -12,15 +12,36 @@ LAT, LON = -6.2088, 106.8456
 
 
 def berkas_unggahan(jenis):
-    """Berkas untuk skenario unggah foto: 'gambar' = foto JPEG sintetis, 'teks' = berkas bukan gambar."""
+    """Berkas untuk skenario unggah foto (semua gambar dibuat sintetis, tanpa foto dari dataset).
+
+    'gambar' : persegi panjang biru tegak (mirip botol), peluang teratas di bawah ambang
+    'garis'  : PNG garis-garis oranye pada latar krem; saran pertama dan kedua berbeda tempat setor
+    'layar'  : PNG persegi abu-abu kebiruan pada latar gelap (mirip layar); saran pertama dan kedua setujuan
+    'teks'   : berkas bukan gambar
+    """
     if jenis == "teks":
         return {"foto": ("catatan.txt", b"bukan gambar", "text/plain")}
     from PIL import Image, ImageDraw
-    g = Image.new("RGB", (640, 480), (235, 235, 230))
-    ImageDraw.Draw(g).rectangle((260, 80, 380, 420), fill=(60, 150, 210))  # bentuk sederhana mirip botol
+    if jenis == "garis":
+        g = Image.new("RGB", (640, 480), (200, 190, 170))
+        d = ImageDraw.Draw(g)
+        for x in range(0, 640, 80):
+            d.rectangle((x, 0, x + 40, 480), fill=(230, 120, 30))
+        nama = "garis.png"
+    elif jenis == "layar":
+        g = Image.new("RGB", (640, 480), (40, 40, 40))
+        ImageDraw.Draw(g).rectangle((160, 120, 480, 360), fill=(180, 180, 200))
+        nama = "layar.png"
+    else:
+        g = Image.new("RGB", (640, 480), (235, 235, 230))
+        ImageDraw.Draw(g).rectangle((260, 80, 380, 420), fill=(60, 150, 210))  # bentuk sederhana mirip botol
+        nama = "botol.jpg"
     buf = io.BytesIO()
+    if nama.endswith(".png"):  # PNG tanpa kompresi lossy: piksel sama di semua mesin
+        g.save(buf, format="PNG")
+        return {"foto": (nama, buf.getvalue(), "image/png")}
     g.save(buf, format="JPEG")
-    return {"foto": ("botol.jpg", buf.getvalue(), "image/jpeg")}
+    return {"foto": (nama, buf.getvalue(), "image/jpeg")}
 
 SKENARIO = [
     {
@@ -231,6 +252,22 @@ SKENARIO = [
         "harapan": "HTTP 422, berkas bukan gambar",
         "cek": {"http": 422},
     },
+    {
+        "kode": "BB-27", "fitur": "Konfirmasi tujuan foto",
+        "uraian": "POST /ecodrop/kenali-foto dengan gambar PNG yang saran pertama dan keduanya berbeda tempat setor",
+        "metode": "UNGGAH", "url": "/ecodrop/kenali-foto", "berkas": "garis",
+        "data": {},
+        "harapan": "HTTP 200, perlu_konfirmasi true dengan alasan tujuan_berbeda meskipun peluang teratas ≥ 0,6",
+        "cek": {"http": 200, "saran": 3, "konfirmasi": "tujuan_berbeda", "peluang_min": 0.6},
+    },
+    {
+        "kode": "BB-28", "fitur": "Konfirmasi tujuan foto",
+        "uraian": "POST /ecodrop/kenali-foto dengan gambar PNG yang saran pertama dan keduanya setujuan",
+        "metode": "UNGGAH", "url": "/ecodrop/kenali-foto", "berkas": "layar",
+        "data": {},
+        "harapan": "HTTP 200, perlu_konfirmasi false karena peluang teratas ≥ 0,6 dan tempat setornya sama",
+        "cek": {"http": 200, "saran": 3, "konfirmasi": None, "peluang_min": 0.6},
+    },
 ]
 
 
@@ -293,4 +330,11 @@ def periksa(skenario, respons):
         catatan.append(f"{len(saran)} saran: " + ", ".join(f"{x['kode']} {x['peluang']:.2f}" for x in saran))
         lulus &= len(saran) == cek["saran"] and peluang == sorted(peluang, reverse=True)
         lulus &= all(len(x["kode"]) == 4 and x["jenis_lokasi"] is not None for x in saran)
+    if "konfirmasi" in cek:
+        alasan = body.get("alasan_konfirmasi")
+        perlu = body.get("perlu_konfirmasi")
+        catatan.append(f"perlu_konfirmasi {str(perlu).lower()}" + (f" ({alasan})" if alasan else ""))
+        lulus &= perlu == (cek["konfirmasi"] is not None) and alasan == cek["konfirmasi"]
+    if "peluang_min" in cek:
+        lulus &= body["saran"][0]["peluang"] >= cek["peluang_min"]
     return lulus, "; ".join(catatan)
