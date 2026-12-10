@@ -1,0 +1,20 @@
+Analisis ambang dan aturan konfirmasi tujuan (bagian uji, 2497 foto)
+
+ ambang  persen_langsung_terpilih  persen_jenis_benar  persen_tujuan_benar
+    0.3                      96.1                70.3                 81.3
+    0.4                      93.1                71.6                 82.2
+    0.4                      89.5                72.5                 82.8
+    0.4                      84.8                73.7                 83.6
+    0.5                      79.9                75.1                 84.4
+    0.6                      74.1                76.1                 84.8
+    0.6                      68.7                77.6                 85.6
+    0.6                      63.8                78.8                 86.2
+    0.7                      57.1                80.9                 87.6
+    0.8                      51.9                82.1                 88.1
+    0.8                      46.9                83.1                 88.1
+    0.8                      41.0                84.3                 88.8
+    0.9                      34.9                86.7                 89.7
+
+Aturan lama (peluang >= 0.6): langsung terpilih 68.7%, tujuan benar 85.6%, salah tujuan lolos 247, anorganik ke TPS 147, sampah elektronik salah arah 7
+Aturan iterasi 4 (peluang >= ambang dan saran 1-2 setujuan): langsung terpilih 44.9%, tujuan benar 95.3%, salah tujuan lolos 53, anorganik ke TPS 30, sampah elektronik salah arah 0
+Pembanding: ambang 0,8 saja: langsung terpilih 46.9%, tujuan benar 88.1%, salah tujuan lolos 140, anorganik ke TPS 93, sampah elektronik salah arah 3
