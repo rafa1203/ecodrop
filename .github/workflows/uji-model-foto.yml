@@ -4,9 +4,6 @@ name: Uji model foto
 
 on:
   workflow_dispatch:
-  push:
-    branches: [vit-l14-utama]
-    paths: [.github/workflows/uji-model-foto.yml]
 
 permissions:
   contents: write
