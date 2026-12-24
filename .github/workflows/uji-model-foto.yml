@@ -1,0 +1,47 @@
+# Menguji aplikasi dengan berkas model yang sebenarnya, lalu menyimpan hasilnya di pengujian/hasil.
+# Dijalankan manual dari tab Actions > Uji model foto > Run workflow.
+name: Uji model foto
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [vit-l14-utama]
+    paths: [.github/workflows/uji-model-foto.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Pasang pustaka
+        run: pip install -r requirements.txt
+
+      - name: Jalankan uji otomatis (Haversine dan black-box)
+        run: python -m pytest -v
+
+      - name: Simpan hasil black-box
+        run: |
+          python -c "import sys; sys.path.insert(0, 'pengujian'); import jalankan_pengujian as j; print(j.uji_blackbox().kesimpulan.value_counts())"
+
+      - name: Unduh foto uji publik
+        run: python pengujian/siapkan_data_uji.py data_uji
+
+      - name: Uji foto publik dan aturan konfirmasi
+        run: |
+          python pengujian/uji_foto.py data_uji
+          python pengujian/analisis_ambang.py
+
+      - name: Simpan hasil ke repositori
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pengujian/hasil/hasil_blackbox.csv pengujian/hasil/*uji_foto* pengujian/hasil/*analisis_ambang*
+          git diff --cached --quiet || (git commit -m "Perbarui hasil uji model foto" && git pull --rebase && git push)
