@@ -1,8 +1,8 @@
 """
 Antarmuka Streamlit EcoDrop (iterasi 4), versi uji dengan model foto ViT-L/14.
 
-Hanya model foto yang berbeda dari aplikasi utama di cabang main. Data lokasi, aturan rekomendasi,
-aturan konfirmasi, dan rumus Haversine sama persis.
+Sejak 25 Desember 2026 model yang sama dipakai aplikasi utama di cabang main. Pengembangan selanjutnya
+dilakukan di sana.
 
 Aplikasi memakai MesinRekomendasi secara langsung (tanpa lewat HTTP):
   1. Pengguna menentukan jenis sampah dari 58 jenis EcoDrop: lewat foto (pengenalan zero-shot CLIP,
@@ -431,7 +431,7 @@ def bagian_tentang(mesin):
             "dan Portal E-Waste DLH DKI.\n"
             "- Foto dikenali secara *zero-shot* dengan model OpenCLIP ViT-L/14 (DataComp). Saran dari foto "
             "bisa keliru, jadi periksa lagi sebelum memakai hasilnya.\n"
-            f"- Ini versi uji. [Aplikasi utama]({APLIKASI_UTAMA}) memakai model ViT-B/32; bagian lainnya sama."
+            f"- Ini versi uji. Sejak 25 Desember 2026 [aplikasi utama]({APLIKASI_UTAMA}) memakai model yang sama."
         )
 
 
@@ -473,7 +473,7 @@ mesin = muat_mesin()
 st.title("♻️ EcoDrop")
 st.caption("Cari lokasi penyetoran sampah terdekat di DKI Jakarta: bank sampah, dropbox e-waste, "
            "collection point B3, dan TPS.")
-st.caption(f":material/science: **Versi uji ViT-L/14.** Aplikasi utama: [{APLIKASI_UTAMA.split('//')[1]}]({APLIKASI_UTAMA})")
+st.caption(f":material/science: **Versi uji.** Model ini sudah dipasang di aplikasi utama: [{APLIKASI_UTAMA.split('//')[1]}]({APLIKASI_UTAMA})")
 main(mesin)
 st.divider()
 bagian_tentang(mesin)

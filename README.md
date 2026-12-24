@@ -1,8 +1,8 @@
 # EcoDrop (versi uji ViT-L/14)
 
-> Cabang `uji-vit-l14` hanya mengganti model foto menjadi ViT-L/14 untuk diuji. Aplikasi utama berasal dari
-> cabang `main` dan tetap memakai ViT-B/32. Data lokasi, aturan rekomendasi, dan rumus Haversine sama persis.
-> `BACA_SAYA.txt`, `CLAUDE.md`, dan isi folder `pengujian/hasil/` menjelaskan aplikasi utama.
+> Cabang `uji-vit-l14` dipakai untuk menguji model foto ViT-L/14. Sejak 25 Desember 2026 model itu sudah dipasang
+> di cabang `main`, jadi cabang ini tidak dikembangkan lagi. `BACA_SAYA.txt`, `CLAUDE.md`, dan isi folder
+> `pengujian/hasil/` di cabang ini masih menjelaskan versi ViT-B/32.
 
 Aplikasi web untuk mencari lokasi penyetoran sampah terdekat di DKI Jakarta: bank sampah, dropbox e-waste,
 collection point B3, dan TPS. Pengguna memotret sampahnya atau mencari jenisnya dari 58 jenis sampah,
