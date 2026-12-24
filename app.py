@@ -1,5 +1,8 @@
 """
-Antarmuka Streamlit EcoDrop (iterasi 4).
+Antarmuka Streamlit EcoDrop (iterasi 4), versi uji dengan model foto ViT-L/14.
+
+Hanya model foto yang berbeda dari aplikasi utama di cabang main. Data lokasi, aturan rekomendasi,
+aturan konfirmasi, dan rumus Haversine sama persis.
 
 Aplikasi memakai MesinRekomendasi secara langsung (tanpa lewat HTTP):
   1. Pengguna menentukan jenis sampah dari 58 jenis EcoDrop: lewat foto (pengenalan zero-shot CLIP,
@@ -28,6 +31,7 @@ from ecodrop.rekomendasi import (AMBANG_CONFIDENCE, JENIS_LOKASI, NAMA_JENIS, TO
 # Titik tengah peta awal. Juga dipakai sebagai koordinat pengganti untuk jenis tanpa lokasi
 # (organik, pakaian, dan sejenisnya): status dan pesannya tidak bergantung pada posisi pengguna.
 PUSAT_JAKARTA = (-6.2088, 106.8456)
+APLIKASI_UTAMA = "https://ecodrop-rafah.streamlit.app"
 WARNA_PETA = {"bank_sampah": "#2e7d32", "dropbox_ewaste": "#6a1b9a",
               "collection_point_b3": "#c62828", "tps": "#5d4037"}
 WARNA_BADGE = {"bank_sampah": "green", "dropbox_ewaste": "violet",
@@ -48,7 +52,7 @@ def muat_mesin():
     return MesinRekomendasi()
 
 
-@st.cache_resource(show_spinner="Menyiapkan model foto (hanya sekali)…")
+@st.cache_resource(show_spinner="Menyiapkan model foto ViT-L/14 sekitar 300 MB (hanya sekali)…")
 def muat_pengenal():
     """Model foto dimuat saat pertama kali dibutuhkan. None bila gagal (mis. tidak ada internet)."""
     try:
@@ -425,8 +429,9 @@ def bagian_tentang(mesin):
             "- Jarak dihitung dengan rumus Haversine (R = 6.371 km).\n"
             f"- {len(mesin.jenis)} jenis sampah disusun dari Instruksi Gubernur DKI Jakarta Nomor 5 Tahun 2026 "
             "dan Portal E-Waste DLH DKI.\n"
-            "- Foto dikenali secara *zero-shot* dengan model OpenCLIP ViT-B/32 (LAION-400M). Saran dari foto "
-            "bisa keliru, jadi periksa lagi sebelum memakai hasilnya."
+            "- Foto dikenali secara *zero-shot* dengan model OpenCLIP ViT-L/14 (DataComp). Saran dari foto "
+            "bisa keliru, jadi periksa lagi sebelum memakai hasilnya.\n"
+            f"- Ini versi uji. [Aplikasi utama]({APLIKASI_UTAMA}) memakai model ViT-B/32; bagian lainnya sama."
         )
 
 
@@ -461,13 +466,14 @@ def main(mesin):
     tampilkan_hasil(hasil, pos, radius_km)
 
 
-st.set_page_config(page_title="EcoDrop — Lokasi Setor Sampah", page_icon="♻️", layout="centered")
+st.set_page_config(page_title="EcoDrop — Versi Uji ViT-L/14", page_icon="♻️", layout="centered")
 siapkan_state()
 mesin = muat_mesin()
 
 st.title("♻️ EcoDrop")
 st.caption("Cari lokasi penyetoran sampah terdekat di DKI Jakarta: bank sampah, dropbox e-waste, "
            "collection point B3, dan TPS.")
+st.caption(f":material/science: **Versi uji ViT-L/14.** Aplikasi utama: [{APLIKASI_UTAMA.split('//')[1]}]({APLIKASI_UTAMA})")
 main(mesin)
 st.divider()
 bagian_tentang(mesin)
