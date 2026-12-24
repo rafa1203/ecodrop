@@ -12,10 +12,11 @@ Gunakan bahasa Indonesia untuk antarmuka, komentar kode, dan penjelasan.
 1. Masukan jenis sampah: kode salah satu dari 58 jenis EcoDrop (`data/jenis_sampah.csv`, mis. AN05) atau
    salah satu dari 12 label umum Garbage Classification (`data/aturan_label.csv`, untuk model 12 kelas),
    beserta confidence 0–1. Pilihan manual memakai confidence 1,0.
-2. Pengenalan foto (`ecodrop/foto.py`): zero-shot OpenCLIP ViT-B/32 (LAION-400M). Encoder gambar berupa
-   ONNX int8 (`model/visual.onnx`, diunduh dari rilis GitHub `model-v1` lalu dicek SHA-256-nya); vektor
-   184 deskripsi teks ada di `model/teks.npy` (urutan per jenis, baris awal tiap jenis di
-   `konfigurasi.json` › `awal_deskripsi`). Skor jenis = kemiripan kosinus tertinggi di antara
+2. Pengenalan foto (`ecodrop/foto.py`): zero-shot OpenCLIP ViT-L/14 (DataComp) sejak 25 Desember 2026; versi
+   ViT-B/32 ada di cabang `versi-vit-b32`. Encoder gambar ONNX int8 (`model/visual_vit_l14.onnx`, 309 MB) dan
+   vektor 184 deskripsi teks (`model/teks_vit_l14.npy`; urutan per jenis, baris awal tiap jenis di
+   `konfigurasi.json` › `awal_deskripsi`) diunduh dari dataset Kaggle `rafahwildan/ecodrop-vit-l14-int8`
+   lalu dicek SHA-256-nya. Skor jenis = kemiripan kosinus tertinggi di antara
    deskripsinya × skala logit, lalu softmax. Aplikasi menampilkan tiga saran; saran pertama langsung dipilih
    hanya bila peluangnya ≥ 0,6 dan saran kedua berada di kelompok tujuan yang sama (`kelompok_tujuan`:
    bank_sampah, ewaste_b3, tps, tanpa_lokasi). Aturan ini (iterasi 4) ada di
@@ -46,36 +47,42 @@ Gunakan bahasa Indonesia untuk antarmuka, komentar kode, dan penjelasan.
 - `app.py` — antarmuka Streamlit (iterasi 3, aturan konfirmasi tujuan pada iterasi 4): unggah/potret foto ->
   tiga saran, kotak pencarian 58 jenis,
   GPS/peta/koordinat, hasil berupa peta dan kartu lokasi. Paket Streamlit dikunci versinya.
-- `model/` — `prompt_jenis.csv` (deskripsi bahasa Inggris per jenis), `teks.npy`, `konfigurasi.json`.
-  Berkas `.onnx` dan `.pt` tidak masuk git.
-- `tools/siapkan_model.py` — membuat isi `model/` dari bobot OpenCLIP (butuh torch, open_clip_torch, onnx).
-  Dijalankan oleh `.github/workflows/siapkan-model.yml` (manual), yang mengunggah `visual.onnx` ke rilis
-  `model-v1` dan meng-commit `teks.npy` serta `konfigurasi.json`. Bila `prompt_jenis.csv` atau
-  `jenis_sampah.csv` diubah, jalankan ulang workflow itu.
+- `model/` — `prompt_jenis.csv` (deskripsi bahasa Inggris per jenis) dan `konfigurasi.json` (alamat dan
+  SHA-256 berkas model). Berkas `.onnx` dan `teks_vit_l14.npy` diunduh aplikasi, tidak masuk git.
+- `tools/siapkan_model.py` — membuat kedua berkas model dan `konfigurasi.json` dari bobot OpenCLIP (butuh
+  torch, open_clip_torch, onnx). Bila `prompt_jenis.csv` atau `jenis_sampah.csv` diubah, jalankan skrip ini,
+  unggah kedua berkas ke dataset Kaggle, simpan `konfigurasi.json` yang baru, lalu ulangi pengujian.
+- `.github/workflows/uji-model-foto.yml` — dijalankan manual: 34 tes, black-box, uji foto publik, dan analisis
+  ambang dengan berkas model yang sebenarnya; hasilnya di-commit ke `pengujian/hasil/`.
 - `data/lokasi_ecodrop.csv` — 3.127 lokasi (bank sampah 1.923, dropbox e-waste 34, collection point B3 51,
   TPS 1.119) dari tiga platform DLH DKI Jakarta; tanpa Kepulauan Seribu.
 - `data/jenis_sampah.csv` — 58 jenis: kode, nama, contoh, kelompok, jenis_lokasi, pesan, dasar, perlu_dicek.
 - `tests/` — pytest (34 tes). Jalankan: `pytest -q`.
 - `pengujian/` — black-box 28 skenario (BB-27/BB-28 untuk konfirmasi tujuan, memakai gambar PNG), akurasi Haversine vs geodesik WGS84 (pyproj), waktu respons
-  (`jalankan_pengujian.py`); akurasi foto (`uji_foto.py data_uji`, daftar foto di `data_uji_foto/`,
+  (`jalankan_pengujian.py`); akurasi foto (`siapkan_data_uji.py data_uji` lalu `uji_foto.py data_uji`, daftar foto di `data_uji_foto/`,
   bagian pengembangan 30% untuk menyusun deskripsi, angka laporan dari bagian uji 70%); pengaruh ambang
-  dan aturan konfirmasi tujuan (`analisis_ambang.py`, dari `hasil/hasil_uji_foto.csv`).
+  dan aturan konfirmasi tujuan (`analisis_ambang.py`, dari `hasil/hasil_uji_foto.csv`); hasil uji 58 jenis
+  (`hasil/uji_58_jenis.csv`, dijalankan di Kaggle, fotonya tidak masuk repositori).
 
 Jangan mengubah isi `data/` dan logika `ecodrop/` tanpa alasan; hasil pengujian di laporan bergantung
 padanya. Jika logika diubah, jalankan ulang `pytest` dan skrip pengujian.
 
-## Hasil pengujian foto (bagian uji, 2.497 foto, ONNX int8 reduce_range)
+## Hasil pengujian foto (25 Desember 2026, ONNX int8 reduce_range)
 
-TrashNet (tingkat bahan): top-1 64,6%, top-3 86,5%, tujuan 75,8%. TrashIVL (tingkat jenis): top-1 71,0%,
-top-3 86,7%, tujuan 85,1%. E-Waste Vision: top-1 86,8%, top-3 95,7%, tujuan 96,8%. Gabungan: top-1 68,6%,
-top-3 87,8%, tujuan 80,1%. Sekitar 17 ms per foto di CPU; RAM proses sekitar 260 MB dengan model.
+Foto 58 jenis (1.477 foto): top-1 90,0%, top-3 98,4%, tujuan 95,6%; langsung terpilih 60,7% dengan tujuan benar
+99,3%. Jenis terlemah: TK01 50,0%, AN11 70,6%, RS08 76,7%. Fotonya kebanyakan rapi dan hanya 10-30 per jenis.
+Foto publik (bagian uji, 2.497 foto): TrashNet (tingkat bahan) top-1 80,7%, top-3 92,3%, tujuan 85,0%; TrashIVL (tingkat jenis)
+top-1 82,8%, top-3 94,8%, tujuan 93,0%; E-Waste Vision top-1 94,3%, top-3 98,3%, tujuan 96,8%.
+Gabungan: top-1 82,9%, top-3 93,5%, tujuan 87,9%.
+Aturan konfirmasi tujuan: foto yang langsung terpilih 54,8% (tanpa aturan ini 81,1%), ketepatan
+tujuannya 95,8% (tanpa aturan ini 91,2%), kesalahan tujuan yang lolos 58 foto (tanpa aturan ini 178).
+Versi penuh (fp32) hampir sama: tujuan 95,6% pada foto 58 jenis dan 87,7% pada foto publik.
+Pembanding ViT-B/32 int8 (model aplikasi sebelumnya) pada foto publik: top-1 68,6%, top-3 87,8%, tujuan 80,1%.
+ViT-L/14 lebih akurat, tetapi berkasnya sekitar tiga kali lebih besar (309 MB) dan lebih lambat: 0,13 detik per
+foto di server GitHub dan 0,5-1 detik di CPU Kaggle (ViT-B/32 17 ms), dengan RAM proses sekitar 620 MB.
 Kuantisasi int8 memakai reduce_range agar perhitungan tidak meluap di CPU tanpa VNNI (mis. server Streamlit).
-Hasil per foto bisa sedikit berbeda antarmesin/versi pustaka (uji ulang TrashNet: saran pertama sama pada
-87,5% foto), tetapi akurasi gabungan berubah kurang dari 1 poin persen.
-Aturan konfirmasi tujuan (iterasi 4): foto yang langsung terpilih 44,9% (sebelumnya 68,7%), ketepatan
-tujuannya 95,3% (sebelumnya 85,6%), kesalahan tujuan yang lolos 53 foto (sebelumnya 247).
-Perbandingan arsitektur (bagian pengembangan, fp32): ViT-L/14 lebih akurat (TrashNet top-1 72,5% vs 66,4%)
-tetapi 3,5 kali lebih besar dan sekitar 12 kali lebih lambat, jadi aplikasi memakai ViT-B/32.
+Hasil per foto bisa sedikit berbeda antarmesin/versi pustaka, tetapi akurasi gabungan berubah kurang dari 1
+poin persen.
 
 ## Rencana berikutnya
 

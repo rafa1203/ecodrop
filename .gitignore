@@ -2,7 +2,10 @@ __pycache__/
 .pytest_cache/
 .venv/
 *.pyc
-# berkas model besar: diunduh dari rilis GitHub atau dibuat tools/siapkan_model.py
+# berkas model besar: diunduh aplikasi dari dataset Kaggle atau dibuat tools/siapkan_model.py
 model/*.onnx
+model/*.npy
 model/*.pt
 model/*.unduh
+# foto uji publik: diunduh pengujian/siapkan_data_uji.py
+data_uji/

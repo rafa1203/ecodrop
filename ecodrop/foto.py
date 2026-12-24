@@ -4,7 +4,7 @@ Pengenalan jenis sampah dari foto secara zero-shot dengan CLIP.
 Cara kerja:
   1. Setiap jenis dari 58 jenis sampah EcoDrop diberi beberapa deskripsi teks berbahasa Inggris
      sesuai contoh bendanya (model/prompt_jenis.csv). Tiap deskripsi diubah menjadi vektor oleh
-     encoder teks CLIP (model/teks.npy). Langkah ini dikerjakan sekali saat model disiapkan
+     encoder teks CLIP (model/teks_vit_l14.npy). Langkah ini dikerjakan sekali saat model disiapkan
      (tools/siapkan_model.py), jadi aplikasi tidak memerlukan encoder teks.
   2. Foto pengguna diubah menjadi vektor oleh encoder gambar CLIP (berkas ONNX).
   3. Skor tiap jenis adalah kemiripan kosinus tertinggi antara foto dan deskripsi-deskripsi jenis
@@ -12,17 +12,22 @@ Cara kerja:
      dengan peluang tertinggi ditampilkan sebagai saran, dan pengguna memilih atau mengonfirmasi
      jenis yang benar.
 
-Model: OpenCLIP (Ilharco dkk., 2021) yang dilatih pada LAION-400M (Schuhmann dkk., 2021).
-Encoder gambar dijalankan dengan ONNX Runtime sehingga aplikasi tidak memerlukan PyTorch.
+Model: OpenCLIP (Ilharco dkk., 2021) ViT-L/14 yang dilatih pada DataComp (Gadre dkk., 2023). Encoder
+gambarnya diringkas ke int8 dan dijalankan dengan ONNX Runtime, sehingga aplikasi tidak memerlukan
+PyTorch. Sampai 24 Desember 2026 aplikasi memakai ViT-B/32 (lihat cabang versi-vit-b32).
 """
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
+import shutil
 import tempfile
+import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -39,24 +44,74 @@ def _sha256(path):
     return h.hexdigest()
 
 
-def pastikan_berkas_onnx(folder_model=FOLDER_MODEL):
-    """Unduh encoder gambar ONNX dari rilis GitHub bila belum ada, lalu cek SHA-256-nya."""
+def _unduh_sekali(url, tujuan, sha256):
+    """Unduh satu berkas ke tujuan. Berkas dipakai hanya bila SHA-256-nya cocok.
+
+    Kaggle dapat mengirim berkas dalam bentuk zip. Dalam hal itu isinya dibuka dulu, baru dicek."""
+    sementara = []
+
+    def berkas_sementara():
+        fd, nama = tempfile.mkstemp(dir=tujuan.parent, suffix=".unduh")
+        os.close(fd)
+        sementara.append(nama)
+        return nama
+
+    try:
+        hasil = berkas_sementara()
+        permintaan = urllib.request.Request(url, headers={"User-Agent": "EcoDrop"})
+        with urllib.request.urlopen(permintaan, timeout=60) as sumber, open(hasil, "wb") as keluar:
+            shutil.copyfileobj(sumber, keluar, 1 << 20)
+        if zipfile.is_zipfile(hasil):
+            with zipfile.ZipFile(hasil) as z:
+                isi = [n for n in z.namelist() if not n.endswith("/")]
+                if len(isi) != 1:
+                    raise RuntimeError("Isi berkas zip model tidak sesuai.")
+                dibuka = berkas_sementara()
+                with z.open(isi[0]) as sumber, open(dibuka, "wb") as keluar:
+                    shutil.copyfileobj(sumber, keluar, 1 << 20)
+            os.remove(hasil)
+            hasil = dibuka
+        if _sha256(hasil) != sha256:
+            raise RuntimeError("Berkas model yang diunduh tidak cocok (SHA-256 berbeda).")
+        os.replace(hasil, tujuan)
+    finally:
+        for nama in sementara:
+            if os.path.exists(nama):
+                os.remove(nama)
+
+
+def _unduh(url, tujuan, sha256, percobaan=4):
+    """Unduh berkas, dan coba lagi bila gagal. Kaggle dapat menolak sementara (kode 429) saat ramai."""
+    for ke in range(percobaan):
+        try:
+            return _unduh_sekali(url, tujuan, sha256)
+        except Exception:
+            if ke == percobaan - 1:
+                raise
+            time.sleep(3 * 2 ** ke)  # 3, 6, lalu 12 detik
+
+
+def pastikan_berkas_model(folder_model=FOLDER_MODEL):
+    """Pastikan encoder gambar (ONNX) dan vektor teks tersedia. Berkas yang belum ada diunduh dari
+    alamat di konfigurasi.json, lalu SHA-256-nya dicek. Mengembalikan (berkas ONNX, berkas teks)."""
     folder_model = Path(folder_model)
     cfg = json.loads((folder_model / "konfigurasi.json").read_text(encoding="utf-8"))
-    tujuan = folder_model / cfg["berkas_onnx"]
-    if tujuan.exists() and _sha256(tujuan) == cfg["sha256_onnx"]:
-        return tujuan
-    fd, sementara = tempfile.mkstemp(dir=folder_model, suffix=".unduh")
-    os.close(fd)
+    hasil = []
+    for bagian in ("onnx", "teks"):
+        tujuan = folder_model / cfg[f"berkas_{bagian}"]
+        if not (tujuan.exists() and _sha256(tujuan) == cfg[f"sha256_{bagian}"]):
+            _unduh(cfg[f"url_{bagian}"], tujuan, cfg[f"sha256_{bagian}"])
+        hasil.append(tujuan)
+    return tuple(hasil)
+
+
+def _kembalikan_memori():
+    """Kembalikan memori sisa pemuatan model ke sistem (hanya berlaku di Linux). Memori server Streamlit
+    terbatas, sedangkan pemuatan model ini memakai memori sementara yang besar."""
     try:
-        urllib.request.urlretrieve(cfg["url_onnx"], sementara)
-        if _sha256(sementara) != cfg["sha256_onnx"]:
-            raise RuntimeError("Berkas model yang diunduh tidak cocok (SHA-256 berbeda).")
-        os.replace(sementara, tujuan)
-    finally:
-        if os.path.exists(sementara):
-            os.remove(sementara)
-    return tujuan
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
 
 
 class PengenalFoto:
@@ -66,17 +121,18 @@ class PengenalFoto:
         folder_model = Path(folder_model)
         self.cfg = json.loads((folder_model / "konfigurasi.json").read_text(encoding="utf-8"))
         self.kode = list(self.cfg["kode"])
-        self.teks = np.load(folder_model / "teks.npy").astype(np.float32)
+        berkas_onnx, berkas_teks = pastikan_berkas_model(folder_model)
+        self.teks = np.load(berkas_teks).astype(np.float32)
         self.awal = np.array(self.cfg["awal_deskripsi"], dtype=np.int64)  # baris pertama tiap jenis
         if len(self.awal) != len(self.kode) or self.awal[-1] >= len(self.teks):
-            raise ValueError("Konfigurasi deskripsi tidak cocok dengan model/teks.npy.")
+            raise ValueError("Konfigurasi deskripsi tidak cocok dengan berkas vektor teks.")
         self.mean = np.array(self.cfg["mean"], dtype=np.float32)[:, None, None]
         self.std = np.array(self.cfg["std"], dtype=np.float32)[:, None, None]
 
         opsi = ort.SessionOptions()
         opsi.intra_op_num_threads = threads
-        self.sesi = ort.InferenceSession(str(pastikan_berkas_onnx(folder_model)), opsi,
-                                         providers=["CPUExecutionProvider"])
+        self.sesi = ort.InferenceSession(str(berkas_onnx), opsi, providers=["CPUExecutionProvider"])
+        _kembalikan_memori()
 
     def praproses(self, gambar):
         """Sama dengan praproses CLIP: sisi terpendek diubah ke ukuran input (bikubik), potong tengah,

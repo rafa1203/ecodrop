@@ -1,7 +1,8 @@
 """
 Pengujian akurasi pengenalan jenis sampah dari foto (ecodrop/foto.py).
 
-Data uji (tidak disertakan di repositori karena ukurannya; susun di satu folder, mis. data_uji/):
+Data uji (tidak disertakan di repositori karena ukurannya). Unduh dan susun dengan:
+python pengujian/siapkan_data_uji.py data_uji
   trashnet/<kelas>/*.jpg        TrashNet (Thung & Yang, 2016), github.com/garythung/trashnet,
                                 berkas data/dataset-resized.zip: 2.527 foto, 6 kelas bahan.
   trashivl/<kategori>/<sub>/*   TrashIVL, github.com/0815LHL/TrashIVL: 50 foto per subkelas.

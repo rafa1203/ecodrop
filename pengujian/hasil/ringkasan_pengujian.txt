@@ -1,7 +1,7 @@
 RINGKASAN PENGUJIAN ECODROP
 
 1. PENGUJIAN BLACK-BOX
-   Skenario: 26, berhasil: 26, gagal: 0  (rincian: hasil_blackbox.csv)
+   Skenario: 28, berhasil: 28, gagal: 0  (rincian: hasil_blackbox.csv; diulang 25 Desember 2026 dengan model ViT-L/14)
 
 2. PENGUJIAN AKURASI JARAK
    Acuan: jarak geodesik elipsoid WGS84 (pyproj Geod, metode Karney)
