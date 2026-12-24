@@ -15,22 +15,29 @@ def berkas_unggahan(jenis):
     """Berkas untuk skenario unggah foto (semua gambar dibuat sintetis, tanpa foto dari dataset).
 
     'gambar' : persegi panjang biru tegak (mirip botol), peluang teratas di bawah ambang
-    'garis'  : PNG garis-garis oranye pada latar krem; saran pertama dan kedua berbeda tempat setor
-    'layar'  : PNG persegi abu-abu kebiruan pada latar gelap (mirip layar); saran pertama dan kedua setujuan
+    'kotak'  : PNG kotak-kotak merah putih (mirip serbet); saran pertama dan kedua berbeda tempat setor
+    'layar'  : PNG televisi berlayar biru; saran pertama dan kedua setujuan
     'teks'   : berkas bukan gambar
+
+    Gambar 'kotak' dan 'layar' dipilih untuk ViT-L/14, karena syarat BB-27 dan BB-28 bergantung pada model.
     """
     if jenis == "teks":
         return {"foto": ("catatan.txt", b"bukan gambar", "text/plain")}
     from PIL import Image, ImageDraw
-    if jenis == "garis":
-        g = Image.new("RGB", (640, 480), (200, 190, 170))
+    if jenis == "kotak":
+        g = Image.new("RGB", (640, 480), (245, 245, 245))
         d = ImageDraw.Draw(g)
-        for x in range(0, 640, 80):
-            d.rectangle((x, 0, x + 40, 480), fill=(230, 120, 30))
-        nama = "garis.png"
+        for x in range(0, 640, 40):
+            for y in range(0, 480, 40):
+                if (x + y) // 40 % 2:
+                    d.rectangle((x, y, x + 40, y + 40), fill=(200, 40, 40))
+        nama = "kotak.png"
     elif jenis == "layar":
-        g = Image.new("RGB", (640, 480), (40, 40, 40))
-        ImageDraw.Draw(g).rectangle((160, 120, 480, 360), fill=(180, 180, 200))
+        g = Image.new("RGB", (640, 480), (225, 225, 220))
+        d = ImageDraw.Draw(g)
+        for kotak, warna in (((110, 70, 530, 330), (20, 20, 22)), ((125, 85, 515, 315), (40, 90, 160)),
+                             ((290, 330, 350, 380), (20, 20, 22)), ((220, 380, 420, 395), (20, 20, 22))):
+            d.rectangle(kotak, fill=warna)
         nama = "layar.png"
     else:
         g = Image.new("RGB", (640, 480), (235, 235, 230))
@@ -255,7 +262,7 @@ SKENARIO = [
     {
         "kode": "BB-27", "fitur": "Konfirmasi tujuan foto",
         "uraian": "POST /ecodrop/kenali-foto dengan gambar PNG yang saran pertama dan keduanya berbeda tempat setor",
-        "metode": "UNGGAH", "url": "/ecodrop/kenali-foto", "berkas": "garis",
+        "metode": "UNGGAH", "url": "/ecodrop/kenali-foto", "berkas": "kotak",
         "data": {},
         "harapan": "HTTP 200, perlu_konfirmasi true dengan alasan tujuan_berbeda meskipun peluang teratas ≥ 0,6",
         "cek": {"http": 200, "saran": 3, "konfirmasi": "tujuan_berbeda", "peluang_min": 0.6},
