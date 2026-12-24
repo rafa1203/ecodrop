@@ -25,6 +25,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -43,7 +44,7 @@ def _sha256(path):
     return h.hexdigest()
 
 
-def _unduh(url, tujuan, sha256):
+def _unduh_sekali(url, tujuan, sha256):
     """Unduh satu berkas ke tujuan. Berkas dipakai hanya bila SHA-256-nya cocok.
 
     Kaggle dapat mengirim berkas dalam bentuk zip. Dalam hal itu isinya dibuka dulu, baru dicek."""
@@ -77,6 +78,17 @@ def _unduh(url, tujuan, sha256):
         for nama in sementara:
             if os.path.exists(nama):
                 os.remove(nama)
+
+
+def _unduh(url, tujuan, sha256, percobaan=4):
+    """Unduh berkas, dan coba lagi bila gagal. Kaggle dapat menolak sementara (kode 429) saat ramai."""
+    for ke in range(percobaan):
+        try:
+            return _unduh_sekali(url, tujuan, sha256)
+        except Exception:
+            if ke == percobaan - 1:
+                raise
+            time.sleep(3 * 2 ** ke)  # 3, 6, lalu 12 detik
 
 
 def pastikan_berkas_model(folder_model=FOLDER_MODEL):
