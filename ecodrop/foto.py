@@ -4,17 +4,17 @@ Pengenalan jenis sampah dari foto secara zero-shot dengan CLIP.
 Cara kerja:
   1. Setiap jenis dari 58 jenis sampah EcoDrop diberi beberapa deskripsi teks berbahasa Inggris
      sesuai contoh bendanya (model/prompt_jenis.csv). Tiap deskripsi diubah menjadi vektor oleh
-     encoder teks CLIP (model/teks_vit_l14.npy). Langkah ini dikerjakan sekali saat model disiapkan,
-     jadi aplikasi tidak memerlukan encoder teks.
+     encoder teks CLIP (model/teks_vit_l14.npy). Langkah ini dikerjakan sekali saat model disiapkan
+     (tools/siapkan_model.py), jadi aplikasi tidak memerlukan encoder teks.
   2. Foto pengguna diubah menjadi vektor oleh encoder gambar CLIP (berkas ONNX).
   3. Skor tiap jenis adalah kemiripan kosinus tertinggi antara foto dan deskripsi-deskripsi jenis
      itu. Skor dikalikan skala logit model lalu diubah menjadi peluang dengan softmax. Tiga jenis
      dengan peluang tertinggi ditampilkan sebagai saran, dan pengguna memilih atau mengonfirmasi
      jenis yang benar.
 
-Versi uji ini memakai OpenCLIP (Ilharco dkk., 2021) ViT-L/14 yang dilatih pada DataComp (Gadre dkk.,
-2023). Aplikasi utama di cabang main tetap memakai ViT-B/32. Encoder gambar dijalankan dengan ONNX
-Runtime sehingga aplikasi tidak memerlukan PyTorch.
+Model: OpenCLIP (Ilharco dkk., 2021) ViT-L/14 yang dilatih pada DataComp (Gadre dkk., 2023). Encoder
+gambarnya diringkas ke int8 dan dijalankan dengan ONNX Runtime, sehingga aplikasi tidak memerlukan
+PyTorch. Sampai 24 Desember 2026 aplikasi memakai ViT-B/32 (lihat cabang versi-vit-b32).
 """
 
 from __future__ import annotations
