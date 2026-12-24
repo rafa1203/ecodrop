@@ -1,8 +1,5 @@
 """
-Antarmuka Streamlit EcoDrop (iterasi 4), versi uji dengan model foto ViT-L/14.
-
-Hanya model foto yang berbeda dari aplikasi utama di cabang main. Data lokasi, aturan rekomendasi,
-aturan konfirmasi, dan rumus Haversine sama persis.
+Antarmuka Streamlit EcoDrop (iterasi 4).
 
 Aplikasi memakai MesinRekomendasi secara langsung (tanpa lewat HTTP):
   1. Pengguna menentukan jenis sampah dari 58 jenis EcoDrop: lewat foto (pengenalan zero-shot CLIP,
@@ -31,7 +28,6 @@ from ecodrop.rekomendasi import (AMBANG_CONFIDENCE, JENIS_LOKASI, NAMA_JENIS, TO
 # Titik tengah peta awal. Juga dipakai sebagai koordinat pengganti untuk jenis tanpa lokasi
 # (organik, pakaian, dan sejenisnya): status dan pesannya tidak bergantung pada posisi pengguna.
 PUSAT_JAKARTA = (-6.2088, 106.8456)
-APLIKASI_UTAMA = "https://ecodrop-rafah.streamlit.app"
 WARNA_PETA = {"bank_sampah": "#2e7d32", "dropbox_ewaste": "#6a1b9a",
               "collection_point_b3": "#c62828", "tps": "#5d4037"}
 WARNA_BADGE = {"bank_sampah": "green", "dropbox_ewaste": "violet",
@@ -52,12 +48,17 @@ def muat_mesin():
     return MesinRekomendasi()
 
 
-@st.cache_resource(show_spinner="Menyiapkan model foto ViT-L/14 sekitar 300 MB (hanya sekali)…")
+@st.cache_resource(show_spinner="Menyiapkan model foto di server (hanya sekali, bisa sampai setengah menit)…")
+def _pengenal_vit_l14():
+    from ecodrop.foto import PengenalFoto
+    return PengenalFoto()
+
+
 def muat_pengenal():
-    """Model foto dimuat saat pertama kali dibutuhkan. None bila gagal (mis. tidak ada internet)."""
+    """Model foto dimuat saat pertama kali dibutuhkan. Bila gagal (mis. unduhannya ditolak), galatnya
+    dikembalikan tanpa disimpan di cache, sehingga pemuatan dicoba lagi pada foto berikutnya."""
     try:
-        from ecodrop.foto import PengenalFoto
-        return PengenalFoto()
+        return _pengenal_vit_l14()
     except Exception as e:  # aplikasi tetap bisa dipakai lewat pilihan manual
         return e
 
@@ -130,6 +131,7 @@ def siapkan_state():
     ss.setdefault("konfirmasi_untuk", None)  # (label, confidence) yang sudah dikonfirmasi pengguna
     ss.setdefault("jenis", None)             # kode jenis terpilih (nilai kotak pencarian)
     ss.setdefault("foto_id", None)           # foto terakhir yang sudah dikenali
+    ss.setdefault("foto_gagal", None)        # foto yang gagal karena modelnya belum bisa dimuat
     ss.setdefault("saran", [])               # saran dari foto: [{"kode", "peluang"}, ...]
     ss.setdefault("peluang_foto", {})        # kode -> peluang dari foto terakhir
     ss.setdefault("alasan_konfirmasi", None)  # None (jenis teratas dipilih otomatis), di_bawah_ambang, tujuan_berbeda
@@ -169,10 +171,12 @@ def kenali_foto(berkas):
         return
     if berkas.file_id == ss.foto_id:
         return
-    pengenal = muat_pengenal()
-    if isinstance(pengenal, Exception):
-        st.warning("Fitur foto sedang tidak tersedia. Silakan cari jenis sampah secara manual.",
-                   icon=":material/no_photography:")
+    # foto yang sama tidak dicoba lagi pada setiap klik, hanya bila diunggah ulang
+    pengenal = None if berkas.file_id == ss.foto_gagal else muat_pengenal()
+    if pengenal is None or isinstance(pengenal, Exception):
+        ss.foto_gagal = berkas.file_id
+        st.warning("Fitur foto sedang tidak tersedia. Cari jenis sampah secara manual, atau unggah lagi "
+                   "fotonya beberapa saat lagi.", icon=":material/no_photography:")
         return
     try:
         gambar = Image.open(berkas)
@@ -422,16 +426,17 @@ def bagian_tentang(mesin):
         st.markdown(
             f"- **{angka_id(len(mesin.lokasi), 0)} lokasi** di lima kota administrasi DKI Jakarta "
             "(tanpa Kepulauan Seribu): "
-            + ", ".join(f"{NAMA_JENIS[j].lower() if j != 'tps' else 'TPS'} {angka_id(n, 0)}"
+            + ", ".join(f"{NAMA_JENIS[j].lower().replace('b3', 'B3') if j != 'tps' else 'TPS'} {angka_id(n, 0)}"
                         for j, n in per_jenis.items()) + ".\n"
             "- Sumber data: e-Bank Sampah Jakarta, Portal E-Waste DLH DKI, dan layer TPS di Jakarta Satu "
             "(Dinas Lingkungan Hidup DKI Jakarta).\n"
             "- Jarak dihitung dengan rumus Haversine (R = 6.371 km).\n"
             f"- {len(mesin.jenis)} jenis sampah disusun dari Instruksi Gubernur DKI Jakarta Nomor 5 Tahun 2026 "
             "dan Portal E-Waste DLH DKI.\n"
-            "- Foto dikenali secara *zero-shot* dengan model OpenCLIP ViT-L/14 (DataComp). Saran dari foto "
-            "bisa keliru, jadi periksa lagi sebelum memakai hasilnya.\n"
-            f"- Ini versi uji. [Aplikasi utama]({APLIKASI_UTAMA}) memakai model ViT-B/32; bagian lainnya sama."
+            "- Foto dikenali secara *zero-shot* dengan model OpenCLIP ViT-L/14 (DataComp) versi ringkas.\n"
+            "- Uji terakhir (25 Desember 2026): tempat setor dari saran pertama benar pada 95,6% dari 1.477 foto "
+            "58 jenis sampah dan 87,9% dari 2.497 foto dataset publik. Saran dari foto tetap bisa keliru, jadi "
+            "periksa lagi sebelum memakai hasilnya."
         )
 
 
@@ -466,14 +471,13 @@ def main(mesin):
     tampilkan_hasil(hasil, pos, radius_km)
 
 
-st.set_page_config(page_title="EcoDrop — Versi Uji ViT-L/14", page_icon="♻️", layout="centered")
+st.set_page_config(page_title="EcoDrop — Lokasi Setor Sampah", page_icon="♻️", layout="centered")
 siapkan_state()
 mesin = muat_mesin()
 
 st.title("♻️ EcoDrop")
 st.caption("Cari lokasi penyetoran sampah terdekat di DKI Jakarta: bank sampah, dropbox e-waste, "
            "collection point B3, dan TPS.")
-st.caption(f":material/science: **Versi uji ViT-L/14.** Aplikasi utama: [{APLIKASI_UTAMA.split('//')[1]}]({APLIKASI_UTAMA})")
 main(mesin)
 st.divider()
 bagian_tentang(mesin)

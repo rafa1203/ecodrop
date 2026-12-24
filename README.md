@@ -1,16 +1,14 @@
-# EcoDrop (versi uji ViT-L/14)
-
-> Cabang `uji-vit-l14` hanya mengganti model foto menjadi ViT-L/14 untuk diuji. Aplikasi utama berasal dari
-> cabang `main` dan tetap memakai ViT-B/32. Data lokasi, aturan rekomendasi, dan rumus Haversine sama persis.
-> `BACA_SAYA.txt`, `CLAUDE.md`, dan isi folder `pengujian/hasil/` menjelaskan aplikasi utama.
+# EcoDrop
 
 Aplikasi web untuk mencari lokasi penyetoran sampah terdekat di DKI Jakarta: bank sampah, dropbox e-waste,
 collection point B3, dan TPS. Pengguna memotret sampahnya atau mencari jenisnya dari 58 jenis sampah,
 lalu jarak ke lokasi yang sesuai dihitung dengan rumus Haversine.
 
 Dibuat sebagai Capstone Project Program Studi Informatika, Universitas Mercu Buana.
-Aplikasi utama: https://ecodrop-rafah.streamlit.app<br>
-Versi uji: https://ecodrop-vit-l14.streamlit.app
+Aplikasi: https://ecodrop-rafah.streamlit.app
+
+Sejak 25 Desember 2026 foto dikenali dengan OpenCLIP ViT-L/14. Versi sebelumnya, yang memakai ViT-B/32, disimpan
+di cabang [`versi-vit-b32`](https://github.com/rafa1203/ecodrop/tree/versi-vit-b32).
 
 ## Cara memakai
 
@@ -33,8 +31,9 @@ streamlit run app.py
 REST API (opsional): `uvicorn ecodrop.api:app --reload`. Pengujian: `pytest -q`.
 
 Saat foto pertama dikenali, aplikasi mengunduh encoder gambar CLIP ViT-L/14 (sekitar 309 MB) dan vektor
-deskripsinya dari dataset Kaggle [`rafahwildan/ecodrop-vit-l14-int8`](https://www.kaggle.com/datasets/rafahwildan/ecodrop-vit-l14-int8), lalu mengecek
-SHA-256-nya. Kedua berkas dibuat dengan langkah yang sama seperti `tools/siapkan_model.py`, memakai bobot
+deskripsinya dari dataset Kaggle
+[`rafahwildan/ecodrop-vit-l14-int8`](https://www.kaggle.com/datasets/rafahwildan/ecodrop-vit-l14-int8),
+lalu mengecek SHA-256-nya. Kedua berkas dibuat dengan langkah pada `tools/siapkan_model.py` dari bobot
 OpenCLIP `ViT-L-14` `datacomp_xl_s13b_b90k` (lisensi MIT).
 
 ## Data
@@ -46,15 +45,26 @@ Tahun 2026 dan Portal E-Waste DLH DKI.
 
 ## Pengenalan foto
 
-Foto dikenali secara *zero-shot* dengan OpenCLIP ViT-L/14 (DataComp): tiap jenis sampah diwakili
-beberapa deskripsi teks (`model/prompt_jenis.csv`), dan aplikasi menampilkan tiga jenis yang paling mirip
-untuk dipilih pengguna. Hasil uji pada 2.497 foto (TrashNet, TrashIVL, E-Waste Vision): jenis benar ada
-di tiga saran pada 93,5% foto, dan tujuan penyetoran dari saran pertama benar pada 87,9% foto.
+Foto dikenali secara *zero-shot* dengan OpenCLIP ViT-L/14 (DataComp) yang diringkas ke int8: tiap jenis sampah
+diwakili beberapa deskripsi teks (`model/prompt_jenis.csv`), dan aplikasi menampilkan tiga jenis yang paling mirip
+untuk dipilih pengguna. Jenis teratas langsung dipilih hanya bila peluangnya minimal 0,6 **dan** saran kedua
+mengarah ke tempat setor yang sama; selain itu pengguna diminta memilih.
 
-Jenis teratas langsung dipilih hanya bila peluangnya minimal 0,6 **dan** saran kedua mengarah ke tempat
-setor yang sama; selain itu pengguna diminta memilih. Pada foto uji yang langsung terpilih, tujuannya benar
-pada 95,8% foto.
+Hasil uji terakhir (25 Desember 2026), tanpa melatih model:
 
-Hasil berkas int8 ini hampir sama dengan versi penuh (fp32) pada foto yang sama. Tujuan benar pada 87,9%
-berbanding 87,7% foto di atas, dan 75,4% berbanding 76,2% pada 642 potongan foto TACO yang lebih sulit.
-Kartu model aslinya menganjurkan pemakaian untuk penelitian, sehingga hasil foto tetap perlu diperiksa pengguna.
+| Foto uji | Jumlah foto | Jenis benar di tiga saran | Tempat setor benar | Langsung dipilih | Benar dari yang dipilih |
+|---|---|---|---|---|---|
+| 58 jenis sampah | 1.477 | 98,4% | 95,6% | 60,7% | 99,3% |
+| TrashNet, TrashIVL, E-Waste Vision | 2.497 | 93,5% | 87,9% | 54,8% | 95,8% |
+| Potongan foto TACO | 642 | 78,0% | 75,4% | 36,8% | 92,4% |
+| *Pembanding: model sebelumnya (ViT-B/32) pada 2.497 foto yang sama* | 2.497 | 87,8% | 80,1% | 44,9% | 95,3% |
+
+Rinciannya ada di `pengujian/hasil/`: `ringkasan_uji_58_jenis.txt`, `ringkasan_uji_foto.txt`, dan
+`ringkasan_analisis_ambang.txt`.
+
+Sebagian besar foto 58 jenis rapi karena berasal dari dataset dan toko online, dan jumlahnya hanya 10 sampai 30 per
+jenis, jadi hasil pada foto sampah rumah tangga bisa lebih rendah. Jenis yang masih lemah adalah pakaian dan kain
+(tempat setor benar 50,0%), plastik kemasan lain (70,6%), dan puntung rokok (76,7%).
+
+Kartu model aslinya membatasi cakupan model ini untuk penelitian, bukan untuk layanan yang sudah beroperasi. EcoDrop
+adalah prototipe penelitian, sehingga hasil foto tetap perlu diperiksa pengguna.
