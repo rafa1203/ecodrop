@@ -1,0 +1,24 @@
+Uji foto 58 jenis sampah dengan berkas model yang dipakai aplikasi (OpenCLIP ViT-L/14 int8)
+Dijalankan di Kaggle pada 25 Desember 2026 dengan ecodrop/foto.py. Rincian per jenis ada di uji_58_jenis.csv.
+
+Foto: 1.477 foto dari 58 jenis, 10 sampai 30 foto per jenis, dari dataset publik dan pencarian gambar web.
+Fotonya tidak disertakan di repositori.
+
+Jenis benar di saran pertama : 90,0% (1.330 foto)
+Jenis benar di tiga saran    : 98,4% (1.454 foto)
+Tempat setor benar           : 95,6% (1.412 foto)
+Langsung dipilih aplikasi    : 60,7% dari semua foto; tempat setornya benar pada 99,3% di antaranya (6 foto salah)
+
+Pembanding pada foto yang sama:
+  model                          saran pertama  tiga saran  tempat setor  langsung dipilih  benar dari yang dipilih
+  ViT-L/14 int8 (di aplikasi)            90,0%       98,4%         95,6%             60,7%                    99,3%
+  ViT-L/14 penuh (fp32)                  89,8%       98,8%         95,6%             60,6%                    99,3%
+  ViT-B/32 penuh (fp32)                  75,1%       92,0%         88,6%             51,5%                    97,2%
+
+Jenis dengan tempat setor benar di bawah 80%:
+  Pakaian dan kain: 50,0% (11 dari 22 foto)
+  Plastik kemasan lain: 70,6% (12 dari 17 foto)
+  Puntung rokok: 76,7% (23 dari 30 foto)
+
+Catatan: sebagian besar foto rapi karena berasal dari dataset dan toko online, dan jumlah per jenisnya sedikit.
+Hasil pada foto sampah rumah tangga bisa lebih rendah.
